@@ -121,13 +121,23 @@ class OneShotSchedule:
 
     @property
     def end_step(self) -> int:
-        return self.at_step + 1
+        # Deliberately `at_step`, not `at_step + 1`.  `Pruner.is_prune_step`
+        # always fires on `end_step` (so a cadence that does not divide the ramp
+        # evenly still reaches the exact budget).  With `end_step = at_step + 1`
+        # this schedule therefore fired twice, at `at_step` and again at
+        # `at_step + 1` -- reaching the same sparsity both times, but re-ranking
+        # and swapping a few connections on the second pass.  Harmless to the
+        # budget, but it made "one-shot" a two-event schedule, which is not what
+        # the ablation is supposed to be measuring.
+        return self.at_step
 
     def sparsity_at(self, step: int) -> float:
         return self.final_sparsity if step >= self.at_step else 0.0
 
     def is_ramping(self, step: int) -> bool:
-        return step == self.at_step
+        # Empty half-open interval [at_step, at_step); `is_prune_step`'s
+        # end_step branch is what fires this schedule, exactly once.
+        return False
 
 
 def cosine_regrow_fraction(step: int, start: int, end: int, initial: float) -> float:

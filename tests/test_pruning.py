@@ -78,7 +78,36 @@ def test_oneshot_schedule_is_a_step_function():
     s = OneShotSchedule(final_sparsity=0.8, at_step=500)
     assert s.sparsity_at(499) == 0.0
     assert s.sparsity_at(500) == 0.8
-    assert s.is_ramping(500) and not s.is_ramping(501)
+    assert s.sparsity_at(900) == 0.8
+
+
+def test_oneshot_prunes_exactly_once():
+    """'One-shot' has to mean one event, or the ablation measures the wrong thing.
+
+    `Pruner.is_prune_step` always fires on `end_step` so that a cadence which
+    does not divide the ramp evenly still lands exactly on the budget.  When
+    `OneShotSchedule.end_step` was `at_step + 1`, that rule made this schedule
+    fire at both `at_step` and `at_step + 1`.
+    """
+    net, opt = _toy()
+    pruner = Pruner(net, MagnitudeCriterion(), OneShotSchedule(0.9, at_step=20),
+                    optimizer=opt, prune_every=100)
+    assert [s for s in range(60) if pruner.is_prune_step(s)] == [20]
+
+    _train_steps(net, opt, pruner, 60)
+    assert len(pruner.events) == 1
+    assert pruner.events[0].step == 20
+    assert pruner.n_active == int(round(0.1 * pruner.n_total))
+
+
+def test_cubic_schedule_prunes_on_its_final_step_exactly_once():
+    """The counterpart: a gradual ramp must still fire on end_step, and once."""
+    net, opt = _toy()
+    sched = CubicSchedule(final_sparsity=0.9, start_step=10, end_step=90)
+    pruner = Pruner(net, MagnitudeCriterion(), sched, optimizer=opt, prune_every=25)
+    fired = [s for s in range(120) if pruner.is_prune_step(s)]
+    assert fired == [10, 35, 60, 85, 90]
+    assert len(fired) == len(set(fired)), "no step may fire twice"
 
 
 def test_cosine_regrow_anneals_to_zero():
