@@ -27,7 +27,7 @@ MLP [784, 256, 128, 10]  ~234,752 weights  optimizer=adam  lr=0.002
   test accuracy      89.78%
   test loss          0.3813
   parameters         235,146
-  train wall-clock   66.4s over 8440 steps
+  train wall-clock   70.3s over 8440 steps
   results written to C:\Users\asus\sparse-mlp\results\part2_dense.json
 ==============================================================
 === PART 3: self-pruning to 90% ===
@@ -37,81 +37,3 @@ criterion=fisher  schedule=cubic  target=90%  regrow=0.2
   epoch   1/20  loss 0.5915  train 79.21%  val 85.65%  sparsity   0.0%
   epoch   2/20  loss 0.3583  train 86.84%  val 86.23%  sparsity   0.0%
   epoch   3/20  loss 0.3206  train 87.96%  val 87.05%  sparsity   0.0%
-  epoch   4/20  loss 0.2870  train 89.44%  val 88.07%  sparsity  19.7%
-  epoch   5/20  loss 0.2693  train 89.90%  val 89.17%  sparsity  36.3%
-  epoch   6/20  loss 0.2448  train 90.76%  val 88.65%  sparsity  50.0%
-  epoch   7/20  loss 0.2264  train 91.49%  val 89.53%  sparsity  61.2%
-  epoch   8/20  loss 0.2069  train 92.12%  val 89.22%  sparsity  72.0%
-  epoch   9/20  loss 0.1916  train 92.82%  val 88.87%  sparsity  78.3%
-  epoch  10/20  loss 0.1781  train 93.35%  val 89.50%  sparsity  83.0%
-  epoch  11/20  loss 0.1707  train 93.62%  val 89.42%  sparsity  86.2%
-  epoch  12/20  loss 0.1607  train 94.16%  val 89.73%  sparsity  88.2%
-  epoch  13/20  loss 0.1514  train 94.50%  val 89.78%  sparsity  89.6%
-  epoch  14/20  loss 0.1429  train 94.81%  val 89.85%  sparsity  89.9%
-  epoch  15/20  loss 0.1345  train 95.21%  val 89.70%  sparsity  90.0%
-  epoch  16/20  loss 0.1278  train 95.50%  val 89.90%  sparsity  90.0%
-  epoch  17/20  loss 0.1234  train 95.72%  val 89.82%  sparsity  90.0%
-  epoch  18/20  loss 0.1200  train 95.81%  val 89.87%  sparsity  90.0%
-  epoch  19/20  loss 0.1180  train 95.95%  val 89.85%  sparsity  90.0%
-  epoch  20/20  loss 0.1169  train 95.97%  val 89.85%  sparsity  90.0%
-
-pruning log (every 4th event):
-    step   target  achieved    active   pruned  regrown
-    1266    0.0%    0.00%   234,752        0        0
-    1666   19.7%   19.69%   188,537   46,215   35,369
-    2066   36.3%   36.27%   149,606   37,200   28,116
-    2466   50.0%   50.02%   117,336   27,840   20,363
-    2866   61.2%   61.19%    91,100   20,116   14,089
-    3266   70.1%   70.06%    70,274   14,039    9,305
-    3666   76.9%   76.90%    54,234    9,463    5,867
-    4066   82.0%   81.96%    42,355    6,149    3,535
-    4466   85.5%   85.51%    34,012    3,820    2,032
-    4866   87.8%   87.83%    28,580    2,219    1,100
-    5266   89.2%   89.17%    25,435    1,140      534
-    5666   89.8%   89.80%    23,951      450      200
-    6066   90.0%   89.99%    23,505       80       31
-    6330   90.0%   90.00%    23,475        1        0
-
-per-layer sparsity the network chose:
-  layer                   shape    active     total  sparsity
-  layers.0.weight    (784, 256)    17,971   200,704    91.0%
-  layers.1.weight    (256, 128)     4,793    32,768    85.4%
-  layers.2.weight     (128, 10)       711     1,280    44.5%
-
-====================================================================
-  test accuracy            89.21%
-  prunable-weight sparsity 90.00%
-  overall sparsity         89.85%  (incl. biases)
-  active / total params    23,869 / 235,146
-  stored nonzeros          23,475
-  FLOPs/example            47,344 vs 469,898 dense (9.93x fewer)
-  weight bytes             190,964 vs 940,584 dense (4.93x smaller)
-  sparse path agrees with dense on 100.0% of 10,000 test rows (max logit diff 1.34e-05)
-====================================================================
-
-wall-clock, dense masked path vs CSC sparse path (best of 50):
-   batch   dense ms  sparse ms   speedup  FLOP red.
-       1     0.0345     0.1503     0.23x      9.93x
-       8     0.2212     0.9286     0.24x      9.93x
-      64     0.6108     9.6035     0.06x      9.93x
-     512     1.4380   183.1268     0.01x      9.93x
-
-  Note: the FLOP reduction is exact and hardware-independent; the
-  wall-clock column is NumPy-specific and is discussed honestly in
-  README.md -- at this sparsity the dense path is still faster.
-
-results written to C:\Users\asus\sparse-mlp\results\part3_fisher_s90.json
-=== PART 4: sweep ===
-fashion-mnist: train=(54000, 784) val=(6000, 784) test=(10000, 784) classes=10
-
-80 runs x 15 epochs
-
-  [  1/80]     dense            s=0.00 seed=0  acc=89.73%  achieved= 0.00%  (58s, eta 76m)
-  [  2/80]     dense            s=0.00 seed=1  acc=89.70%  achieved= 0.00%  (52s, eta 71m)
-  [  3/80]     dense            s=0.00 seed=2  acc=89.56%  achieved= 0.00%  (53s, eta 69m)
-  [  4/80]     dense            s=0.00 seed=3  acc=89.56%  achieved= 0.00%  (57s, eta 69m)
-  [  5/80]     dense            s=0.00 seed=4  acc=89.70%  achieved= 0.00%  (61s, eta 70m)
-  [  6/80] magnitude            s=0.50 seed=0  acc=89.54%  achieved=50.00%  (93s, eta 77m)
-  [  7/80]    fisher            s=0.50 seed=0  acc=89.56%  achieved=50.00%  (94s, eta 81m)
-  [  8/80] magnitude            s=0.50 seed=1  acc=89.34%  achieved=50.00%  (91s, eta 84m)
-  [  9/80]    fisher            s=0.50 seed=1  acc=89.43%  achieved=50.00%  (96s, eta 86m)
