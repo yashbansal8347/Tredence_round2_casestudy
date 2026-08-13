@@ -40,9 +40,14 @@ Requires Python 3.10+.
 uv venv && uv pip install -r requirements.txt
 
 # or with pip
-python -m venv .venv && .venv/bin/activate   # Windows: .venv\Scripts\activate
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
+
+Then run any command below with the environment active. The commands are written
+as `python -m ...` and must be run from the repository root, which is what puts
+`engine/`, `nn/`, `prune/` and `train/` on the import path.
 
 The first run downloads Fashion-MNIST (~30 MB) and caches it under
 `data/cache/`; every later run is offline.
@@ -319,7 +324,7 @@ results/   committed plots, raw CSV/JSON, and run logs
 ## Tests
 
 ```
-python -m pytest tests/ -q      # 193 tests
+python -m pytest tests/ -q      # 210 tests
 ```
 
 | file | what it covers |
