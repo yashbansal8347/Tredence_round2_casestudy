@@ -9,3 +9,6 @@ __pycache__/
 data/cache/
 
 # Results ARE committed -- see results/. Nothing here excludes them.
+
+# Smoke-test sweep output (`--quick`); the committed sweep is part4_sweep.*
+results/part4_sweep_quick.*
