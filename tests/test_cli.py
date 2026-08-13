@@ -11,8 +11,6 @@ from __future__ import annotations
 
 import json
 import os
-import runpy
-import sys
 
 import pytest
 
