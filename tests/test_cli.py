@@ -22,9 +22,86 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     "train.train_sparse",
     "train.sweep",
     "train.plots",
+    "train.report",
+    "train.benchmark_cost",
 ])
 def test_entry_point_imports(module):
     __import__(module)
+
+
+def test_report_tables_render_from_a_sweep_payload():
+    """`train.report` must produce every table without a real sweep on disk."""
+    import train.report as report
+    from train.sweep import summarise
+
+    # Fisher wins by ~1.2 pp, but the per-seed gap varies -- otherwise the
+    # paired differences have zero sample variance and no CI is defined, which
+    # is a degenerate case real data never produces.
+    fisher_noise = [0.0009, -0.0006, 0.0013, -0.0011, 0.0004]
+    mag_noise = [-0.0007, 0.0011, 0.0002, 0.0008, -0.0009]
+    runs = []
+    for seed in range(5):
+        runs.append({"criterion": "dense", "tag": "", "target_sparsity": 0.0,
+                     "seed": seed, "test_acc": 0.895 + 0.0005 * seed,
+                     "achieved_prunable_sparsity": 0.0, "flop_reduction": 1.0,
+                     "n_active_params": 235146})
+        for crit, bump, noise in (("magnitude", 0.0, mag_noise),
+                                  ("fisher", 0.012, fisher_noise)):
+            runs.append({"criterion": crit, "tag": "", "target_sparsity": 0.9,
+                         "seed": seed, "test_acc": 0.87 + bump + noise[seed],
+                         "achieved_prunable_sparsity": 0.9, "flop_reduction": 9.93,
+                         "n_active_params": 23514})
+        runs.append({"criterion": "fisher", "tag": "oneshot", "target_sparsity": 0.9,
+                     "seed": seed, "test_acc": 0.861 + 0.0006 * seed,
+                     "achieved_prunable_sparsity": 0.9, "flop_reduction": 9.93,
+                     "n_active_params": 23514})
+    sweep = {"meta": {"seeds": [0, 1, 2, 3, 4]}, "runs": runs,
+             "summary": summarise(runs, ["magnitude", "fisher"])}
+
+    assert "| 0% |" in report.pareto_table(sweep)
+    assert "90%" in report.comparison_table(sweep)
+    assert "one-shot" in report.ablation_table(sweep)
+
+    claim = report.claim_block(sweep)
+    assert "90% sparsity" in claim and "percentage" in claim
+    # Fisher is better by construction here, so the claim must say so.
+    assert "excludes zero" in claim
+
+
+def test_report_claim_reports_a_null_result_honestly():
+    """If the criteria tie, the generated claim must not assert a win."""
+    import train.report as report
+    from train.sweep import summarise
+
+    rng_offsets = [0.004, -0.003, 0.002, -0.005, 0.001]   # noise, no real effect
+    runs = []
+    for seed, off in enumerate(rng_offsets):
+        for crit in ("magnitude", "fisher"):
+            runs.append({"criterion": crit, "tag": "", "target_sparsity": 0.9,
+                         "seed": seed,
+                         "test_acc": 0.87 + (off if crit == "fisher" else 0.0),
+                         "achieved_prunable_sparsity": 0.9, "flop_reduction": 9.93,
+                         "n_active_params": 23514})
+    sweep = {"meta": {"seeds": list(range(5))}, "runs": runs,
+             "summary": summarise(runs, ["magnitude", "fisher"])}
+    claim = report.claim_block(sweep)
+    assert "does **not** establish" in claim
+    assert "excludes zero" not in claim
+
+
+def test_report_injection_is_idempotent(tmp_path, monkeypatch):
+    text = "before\n<!--CLAIM-->\nold content\n<!--/CLAIM-->\nafter\n"
+    once = report_inject(text, "CLAIM", "NEW")
+    twice = report_inject(once, "CLAIM", "NEW")
+    assert once == twice
+    assert "old content" not in once
+    assert "NEW" in once and "before" in once and "after" in once
+
+
+def report_inject(text, marker, block):
+    from train.report import inject
+
+    return inject(text, marker, block)
 
 
 def test_train_dense_parser_defaults():

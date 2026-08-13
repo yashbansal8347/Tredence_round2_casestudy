@@ -113,3 +113,4 @@ fashion-mnist: train=(54000, 784) val=(6000, 784) test=(10000, 784) classes=10
   [  5/80]     dense            s=0.00 seed=4  acc=89.70%  achieved= 0.00%  (61s, eta 70m)
   [  6/80] magnitude            s=0.50 seed=0  acc=89.54%  achieved=50.00%  (93s, eta 77m)
   [  7/80]    fisher            s=0.50 seed=0  acc=89.56%  achieved=50.00%  (94s, eta 81m)
+  [  8/80] magnitude            s=0.50 seed=1  acc=89.34%  achieved=50.00%  (91s, eta 84m)

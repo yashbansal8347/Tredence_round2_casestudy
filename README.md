@@ -58,7 +58,9 @@ The first run downloads Fashion-MNIST (~30 MB) and caches it under
 | **Part 2** — dense training | `python -m train.train_dense` |
 | **Part 3** — self-pruning to 90% | `python -m train.train_sparse --target-sparsity 0.90` |
 | **Part 4** — Pareto sweep | `python -m train.sweep --ablation` |
+| **Part 4** — measured inference cost | `python -m train.benchmark_cost` |
 | Figures from committed results | `python -m train.plots` |
+| Regenerate the README's result tables | `python -m train.report` |
 
 Every seed is fixed; `python -m train.train_dense` reproduces 89.78% exactly.
 The full sweep is 80 runs and takes roughly 100 minutes on a laptop CPU;
