@@ -53,6 +53,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from engine.tensor import Tensor
+
 from .layers import ACTIVATIONS, MLP
 
 
@@ -184,13 +186,31 @@ class SparseMLP:
         for i, layer in enumerate(self.layers):
             h = layer.forward(h)
             if i < last:
-                h = np.maximum(h, 0.0) if self.activation_name == "relu" else \
-                    self._act(_Wrap(h)).data
+                # ReLU is inlined because it is the common case and np.maximum
+                # avoids allocating a graph node; everything else reuses the
+                # engine's own implementation on a throwaway Tensor, so the
+                # sparse path cannot drift from the trained model's activation.
+                h = (np.maximum(h, 0.0) if self.activation_name == "relu"
+                     else self._act(Tensor(h)).data)
         return h
 
     __call__ = forward
 
-    def predict(self, x: np.ndarray, batch_size: int = 1024) -> np.ndarray:
+    def predict(self, x: np.ndarray, batch_size: Optional[int] = None,
+                max_intermediate: int = 4_000_000) -> np.ndarray:
+        """Batched inference with a memory-bounded batch size.
+
+        The `(N, nnz)` intermediate is the cost of expressing the layer as one
+        segmented reduction, and it grows with the batch.  Left unchecked on a
+        barely-pruned model (nnz ~ 2e5) a 1024-row batch would allocate ~800 MB
+        per layer, which is how the 0%-sparsity control run first announced
+        itself -- as a training loop that appeared to be 40x too slow.  The
+        batch is therefore sized from the widest layer so the intermediate stays
+        under `max_intermediate` elements.
+        """
+        if batch_size is None:
+            widest = max((l.nnz for l in self.layers), default=1)
+            batch_size = int(np.clip(max_intermediate // max(widest, 1), 1, 4096))
         out = []
         for start in range(0, len(x), batch_size):
             out.append(self.forward(x[start:start + batch_size]))
@@ -227,21 +247,6 @@ class SparseMLP:
             "dense_bytes": db,
             "byte_reduction": db / sb if sb else float("inf"),
         }
-
-
-class _Wrap:
-    """Minimal duck-type so the graph-free path can reuse `engine.functional`."""
-
-    __slots__ = ("data",)
-
-    def __init__(self, data):
-        self.data = data
-
-    def _child(self, data, parents, op):
-        return _Wrap(data)
-
-    def _accumulate(self, g):  # pragma: no cover - never called at inference
-        pass
 
 
 # ----------------------------------------------------------------- benchmark
