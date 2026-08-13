@@ -12,6 +12,7 @@ import argparse
 import os
 
 from data.datasets import load_fashion_mnist, load_spirals
+from nn.checkpoint import save_mlp
 from nn.sparse import benchmark
 from train.loop import TrainConfig, run, save_result
 
@@ -35,6 +36,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--hidden", type=int, nargs="+", default=[256, 128])
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--out", default=None)
+    p.add_argument("--save-weights", default=None,
+                   help="write the trained model (weights + masks) to a .npz")
     return p
 
 
@@ -65,6 +68,8 @@ def main(argv=None) -> None:
 
     result = run(cfg, data)
     save_result(result, out)
+    weights_path = args.save_weights or out.replace(".json", "_model.npz")
+    save_mlp(result.model, weights_path)
 
     f = result.final
 

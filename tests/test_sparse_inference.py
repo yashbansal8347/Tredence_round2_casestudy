@@ -150,6 +150,36 @@ def test_cost_report_is_self_consistent():
 # ------------------------------------------------------------------ benchmark
 
 
+# ----------------------------------------------------------------- checkpoint
+
+
+def test_checkpoint_roundtrip_preserves_weights_and_masks(tmp_path):
+    """A saved pruned model must load back as a *pruned* model.
+
+    The failure this guards against is silent: masked entries are stored as
+    exact zeros, so a checkpoint that dropped the mask would load, run, and
+    produce identical predictions -- while every one of those connections was
+    quietly trainable again, and the model's sparsity claim was false.
+    """
+    from nn.checkpoint import load_mlp, save_mlp
+
+    net = _pruned_mlp(sizes=(20, 16, 5), sparsity=0.7, seed=1)
+    x = RNG.normal(size=(9, 20)).astype(np.float32)
+    before = net.predict(x)
+
+    path = str(tmp_path / "model.npz")
+    save_mlp(net, path)
+    loaded = load_mlp(path)
+
+    assert np.array_equal(before, loaded.predict(x))
+    assert loaded.overall_sparsity() == pytest.approx(net.overall_sparsity())
+    for a, b in zip(net.layers, loaded.layers):
+        assert b.weight.mask is not None, "the mask did not survive the round-trip"
+        assert np.array_equal(a.weight.mask, b.weight.mask)
+        assert np.array_equal(a.weight.data, b.weight.data)
+    assert SparseMLP.from_mlp(loaded).nnz == SparseMLP.from_mlp(net).nnz
+
+
 def test_benchmark_verifies_equivalence_before_timing():
     """`benchmark` must refuse to time two paths that disagree."""
     net = _pruned_mlp(sizes=(32, 24, 8), sparsity=0.8)
