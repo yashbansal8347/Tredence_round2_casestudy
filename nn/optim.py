@@ -55,36 +55,51 @@ def _mask_of(p: Parameter) -> Optional[np.ndarray]:
     return getattr(p, "mask", None)
 
 
-class _PowTable:
-    """Lookup table for ``beta ** t`` over an integer array `t`.
+class _BiasCorrection:
+    """Lookup table for Adam's bias correction ``1 - beta ** t``, per dtype.
 
-    The per-element step counter means the bias correction needs ``beta ** t``
-    for a whole array of exponents.  Calling `np.power` with an integer-array
-    exponent turns out to cost more than the entire rest of the training step:
-    it was 20 ms per step for a 235k-parameter model, roughly 4x the forward and
-    backward passes combined.
+    Two measured problems motivated this, both found by profiling a 235k-weight
+    model at batch 128 rather than by inspection.
 
-    Since `t` is a small non-negative integer bounded by the step count, the
-    powers can be tabulated once and read with a fancy index, turning ~235k
-    transcendental evaluations into ~235k array reads.  The table doubles when
-    an exponent outruns it, so the amortised cost of growth is negligible.
-    Values are identical to `np.power`'s: the table is built by repeated
-    multiplication from `beta`, which is what `np.power` does for integer
-    exponents anyway.
+    1.  The per-element step counter means the correction is needed for a whole
+        *array* of exponents.  `np.power` with an integer-array exponent cost
+        13.3 ms per step for the two betas, against 4.1 ms for the entire
+        forward and backward pass.  Tabulating turns ~235k transcendental
+        evaluations into ~235k array reads: 2.2 ms.
+
+    2.  A float64 table then silently promoted the whole float32 update to
+        float64 -- the multiply/sqrt/divide chain went from 2.6 ms to 6.0 ms,
+        and the lookup from 1.6 to 2.2 ms, for a precision nobody asked for.
+        The table is therefore cached per dtype.
+
+    Accuracy is preserved where it matters.  ``1 - beta**t`` is computed in
+    float64 *at table-build time*, so the cancellation for small `t` (where
+    ``1 - 0.999`` loses three digits in float32) happens in double precision;
+    only the finished correction factor is rounded to the parameter's dtype.
+    Computing ``1 - float32(beta**t)`` at use time would not be equivalent.
     """
 
-    __slots__ = ("beta", "table")
+    __slots__ = ("beta", "_f64", "_cast")
 
     def __init__(self, beta: float, initial: int = 1024):
         self.beta = float(beta)
-        self.table = self.beta ** np.arange(initial, dtype=np.float64)
+        self._f64 = self._build(initial)
+        self._cast: Dict[np.dtype, np.ndarray] = {}
 
-    def __call__(self, t: np.ndarray) -> np.ndarray:
+    def _build(self, size: int) -> np.ndarray:
+        return 1.0 - self.beta ** np.arange(size, dtype=np.float64)
+
+    def __call__(self, t: np.ndarray, dtype) -> np.ndarray:
         hi = int(t.max()) if t.size else 0
-        if hi >= self.table.size:
-            new_size = max(hi + 1, 2 * self.table.size)
-            self.table = self.beta ** np.arange(new_size, dtype=np.float64)
-        return self.table[t]
+        if hi >= self._f64.size:
+            self._f64 = self._build(max(hi + 1, 2 * self._f64.size))
+            self._cast.clear()
+        dtype = np.dtype(dtype)
+        table = self._cast.get(dtype)
+        if table is None:
+            table = self._f64.astype(dtype)
+            self._cast[dtype] = table
+        return table[t]
 
 
 class Adam:
@@ -128,8 +143,8 @@ class Adam:
         self.weight_decay = weight_decay
         self.mask_aware = mask_aware
         self.t_global = 0
-        self._pow1 = _PowTable(self.beta1)
-        self._pow2 = _PowTable(self.beta2)
+        self._bc1 = _BiasCorrection(self.beta1)
+        self._bc2 = _BiasCorrection(self.beta2)
         self.state: Dict[int, dict] = {}
         for p in self.params:
             self.state[id(p)] = {
@@ -190,8 +205,8 @@ class Adam:
                 # No mask, or the deliberately-naive path that ignores it.
                 t = st["t"]
                 t += 1
-                bc1 = 1.0 - self._pow1(t)
-                bc2 = 1.0 - self._pow2(t)
+                bc1 = self._bc1(t, p.data.dtype)
+                bc2 = self._bc2(t, p.data.dtype)
                 p.data -= self.lr * (m / bc1) / (np.sqrt(v / bc2) + self.eps)
                 continue
 
@@ -199,8 +214,8 @@ class Adam:
             t = st["t"]
             t += mask.astype(np.int64)          # only live connections age
             t_safe = np.maximum(t, 1)           # avoid 1 - b^0 == 0 on dead ones
-            bc1 = 1.0 - self._pow1(t_safe)
-            bc2 = 1.0 - self._pow2(t_safe)
+            bc1 = self._bc1(t_safe, p.data.dtype)
+            bc2 = self._bc2(t_safe, p.data.dtype)
             update = self.lr * (m / bc1) / (np.sqrt(v / bc2) + self.eps)
             p.data -= update * mask             # I1: no step where masked
             m *= mask                           # I2: no stale moments

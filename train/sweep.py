@@ -31,7 +31,6 @@ from typing import Dict, List, Sequence
 import numpy as np
 
 from data.datasets import load_fashion_mnist
-from nn.sparse import benchmark
 from train.loop import TrainConfig, run
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

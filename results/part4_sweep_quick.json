@@ -1,0 +1,316 @@
+{
+  "meta": {
+    "dataset": "fashion-mnist",
+    "epochs": 2,
+    "seeds": [
+      0,
+      1
+    ],
+    "sparsities": [
+      0.0,
+      0.9
+    ],
+    "criteria": [
+      "magnitude",
+      "fisher"
+    ],
+    "total_minutes": 1.6287375716667156
+  },
+  "runs": [
+    {
+      "criterion": "dense",
+      "tag": "",
+      "target_sparsity": 0.0,
+      "seed": 0,
+      "schedule": "cubic",
+      "regrow_fraction": 0.2,
+      "test_acc": 0.8794,
+      "val_acc": 0.8815,
+      "test_loss": 0.3415685241699219,
+      "achieved_prunable_sparsity": 0.0,
+      "overall_sparsity": 0.0,
+      "n_active_params": 235146,
+      "n_params": 235146,
+      "nnz_weights": 234752,
+      "sparse_flops_per_example": 469898,
+      "dense_flops_per_example": 469898,
+      "flop_reduction": 1.0,
+      "sparse_bytes": 1881180,
+      "dense_bytes": 940584,
+      "byte_reduction": 0.4999968105125506,
+      "seconds": 17.05185149994213
+    },
+    {
+      "criterion": "dense",
+      "tag": "",
+      "target_sparsity": 0.0,
+      "seed": 1,
+      "schedule": "cubic",
+      "regrow_fraction": 0.2,
+      "test_acc": 0.8751,
+      "val_acc": 0.8825,
+      "test_loss": 0.34617677612304687,
+      "achieved_prunable_sparsity": 0.0,
+      "overall_sparsity": 0.0,
+      "n_active_params": 235146,
+      "n_params": 235146,
+      "nnz_weights": 234752,
+      "sparse_flops_per_example": 469898,
+      "dense_flops_per_example": 469898,
+      "flop_reduction": 1.0,
+      "sparse_bytes": 1881180,
+      "dense_bytes": 940584,
+      "byte_reduction": 0.4999968105125506,
+      "seconds": 15.959331899997778
+    },
+    {
+      "criterion": "magnitude",
+      "tag": "",
+      "target_sparsity": 0.9,
+      "seed": 0,
+      "schedule": "cubic",
+      "regrow_fraction": 0.2,
+      "test_acc": 0.8459,
+      "val_acc": 0.8533333333333334,
+      "test_loss": 0.4305331665039063,
+      "achieved_prunable_sparsity": 0.9000008519629226,
+      "overall_sparsity": 0.8984928512498618,
+      "n_active_params": 23869,
+      "n_params": 235146,
+      "nnz_weights": 23475,
+      "sparse_flops_per_example": 47344,
+      "dense_flops_per_example": 469898,
+      "flop_reduction": 9.925185873605948,
+      "sparse_bytes": 190964,
+      "dense_bytes": 940584,
+      "byte_reduction": 4.925451917638926,
+      "seconds": 15.923530200030655
+    },
+    {
+      "criterion": "fisher",
+      "tag": "",
+      "target_sparsity": 0.9,
+      "seed": 0,
+      "schedule": "cubic",
+      "regrow_fraction": 0.2,
+      "test_acc": 0.8645,
+      "val_acc": 0.8658333333333333,
+      "test_loss": 0.37800977783203127,
+      "achieved_prunable_sparsity": 0.9000008519629226,
+      "overall_sparsity": 0.8984928512498618,
+      "n_active_params": 23869,
+      "n_params": 235146,
+      "nnz_weights": 23475,
+      "sparse_flops_per_example": 47344,
+      "dense_flops_per_example": 469898,
+      "flop_reduction": 9.925185873605948,
+      "sparse_bytes": 190964,
+      "dense_bytes": 940584,
+      "byte_reduction": 4.925451917638926,
+      "seconds": 16.25217580003664
+    },
+    {
+      "criterion": "magnitude",
+      "tag": "",
+      "target_sparsity": 0.9,
+      "seed": 1,
+      "schedule": "cubic",
+      "regrow_fraction": 0.2,
+      "test_acc": 0.8439,
+      "val_acc": 0.8485,
+      "test_loss": 0.4411422912597656,
+      "achieved_prunable_sparsity": 0.9000008519629226,
+      "overall_sparsity": 0.8984928512498618,
+      "n_active_params": 23869,
+      "n_params": 235146,
+      "nnz_weights": 23475,
+      "sparse_flops_per_example": 47344,
+      "dense_flops_per_example": 469898,
+      "flop_reduction": 9.925185873605948,
+      "sparse_bytes": 190964,
+      "dense_bytes": 940584,
+      "byte_reduction": 4.925451917638926,
+      "seconds": 15.885056099970825
+    },
+    {
+      "criterion": "fisher",
+      "tag": "",
+      "target_sparsity": 0.9,
+      "seed": 1,
+      "schedule": "cubic",
+      "regrow_fraction": 0.2,
+      "test_acc": 0.8625,
+      "val_acc": 0.87,
+      "test_loss": 0.38370948486328127,
+      "achieved_prunable_sparsity": 0.9000008519629226,
+      "overall_sparsity": 0.8984928512498618,
+      "n_active_params": 23869,
+      "n_params": 235146,
+      "nnz_weights": 23475,
+      "sparse_flops_per_example": 47344,
+      "dense_flops_per_example": 469898,
+      "flop_reduction": 9.925185873605948,
+      "sparse_bytes": 190964,
+      "dense_bytes": 940584,
+      "byte_reduction": 4.925451917638926,
+      "seconds": 16.651383799966425
+    }
+  ],
+  "summary": {
+    "groups": {
+      "dense@0.0": {
+        "criterion": "dense",
+        "tag": "",
+        "target_sparsity": 0.0,
+        "achieved_sparsity": {
+          "mean": 0.0,
+          "std": 0.0,
+          "sem": 0.0,
+          "n": 2,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "test_acc": {
+          "mean": 0.87725,
+          "std": 0.0030405591591021333,
+          "sem": 0.002149999999999985,
+          "n": 2,
+          "min": 0.8751,
+          "max": 0.8794
+        },
+        "flop_reduction": {
+          "mean": 1.0,
+          "std": 0.0,
+          "sem": 0.0,
+          "n": 2,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "n_active_params": {
+          "mean": 235146.0,
+          "std": 0.0,
+          "sem": 0.0,
+          "n": 2,
+          "min": 235146.0,
+          "max": 235146.0
+        },
+        "seeds": [
+          0,
+          1
+        ]
+      },
+      "fisher@0.9": {
+        "criterion": "fisher",
+        "tag": "",
+        "target_sparsity": 0.9,
+        "achieved_sparsity": {
+          "mean": 0.9000008519629226,
+          "std": 0.0,
+          "sem": 0.0,
+          "n": 2,
+          "min": 0.9000008519629226,
+          "max": 0.9000008519629226
+        },
+        "test_acc": {
+          "mean": 0.8635,
+          "std": 0.0014142135623730963,
+          "sem": 0.0010000000000000009,
+          "n": 2,
+          "min": 0.8625,
+          "max": 0.8645
+        },
+        "flop_reduction": {
+          "mean": 9.925185873605948,
+          "std": 0.0,
+          "sem": 0.0,
+          "n": 2,
+          "min": 9.925185873605948,
+          "max": 9.925185873605948
+        },
+        "n_active_params": {
+          "mean": 23869.0,
+          "std": 0.0,
+          "sem": 0.0,
+          "n": 2,
+          "min": 23869.0,
+          "max": 23869.0
+        },
+        "seeds": [
+          0,
+          1
+        ]
+      },
+      "magnitude@0.9": {
+        "criterion": "magnitude",
+        "tag": "",
+        "target_sparsity": 0.9,
+        "achieved_sparsity": {
+          "mean": 0.9000008519629226,
+          "std": 0.0,
+          "sem": 0.0,
+          "n": 2,
+          "min": 0.9000008519629226,
+          "max": 0.9000008519629226
+        },
+        "test_acc": {
+          "mean": 0.8449,
+          "std": 0.0014142135623730963,
+          "sem": 0.0010000000000000009,
+          "n": 2,
+          "min": 0.8439,
+          "max": 0.8459
+        },
+        "flop_reduction": {
+          "mean": 9.925185873605948,
+          "std": 0.0,
+          "sem": 0.0,
+          "n": 2,
+          "min": 9.925185873605948,
+          "max": 9.925185873605948
+        },
+        "n_active_params": {
+          "mean": 23869.0,
+          "std": 0.0,
+          "sem": 0.0,
+          "n": 2,
+          "min": 23869.0,
+          "max": 23869.0
+        },
+        "seeds": [
+          0,
+          1
+        ]
+      }
+    },
+    "comparisons": {
+      "fisher_vs_magnitude@0.9": {
+        "sparsity": 0.9,
+        "seeds": [
+          0,
+          1
+        ],
+        "fisher_acc": [
+          0.8645,
+          0.8625
+        ],
+        "magnitude_acc": [
+          0.8459,
+          0.8439
+        ],
+        "n_pairs": 2,
+        "mean_diff": 0.01860000000000006,
+        "std_diff": 0.0,
+        "n_positive": 2,
+        "all_same_sign": true,
+        "per_seed_diff": [
+          0.01860000000000006,
+          0.01860000000000006
+        ],
+        "sem_diff": 0.0,
+        "t_stat": NaN,
+        "p_value_two_sided": NaN,
+        "sign_test_p": 0.5
+      }
+    }
+  }
+}

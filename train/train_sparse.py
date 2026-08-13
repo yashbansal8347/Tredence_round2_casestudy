@@ -11,10 +11,8 @@ from __future__ import annotations
 import argparse
 import os
 
-import numpy as np
-
 from data.datasets import load_fashion_mnist, load_spirals
-from nn.sparse import SparseMLP, benchmark
+from nn.sparse import benchmark
 from train.loop import TrainConfig, run, save_result
 
 RESULTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results")

@@ -1,0 +1,52 @@
+=== PART 2: dense ===
+fashion-mnist: train=(54000, 784) val=(6000, 784) test=(10000, 784) classes=10
+MLP [784, 256, 128, 10]  ~234,752 weights  optimizer=adam  lr=0.002
+
+  epoch   1/20  loss 0.5915  train 79.21%  val 85.65%  sparsity   0.0%
+  epoch   2/20  loss 0.3583  train 86.84%  val 86.23%  sparsity   0.0%
+  epoch   3/20  loss 0.3206  train 87.96%  val 87.05%  sparsity   0.0%
+  epoch   4/20  loss 0.2896  train 89.30%  val 88.03%  sparsity   0.0%
+  epoch   5/20  loss 0.2707  train 89.82%  val 88.20%  sparsity   0.0%
+  epoch   6/20  loss 0.2499  train 90.69%  val 88.22%  sparsity   0.0%
+  epoch   7/20  loss 0.2344  train 91.11%  val 89.20%  sparsity   0.0%
+  epoch   8/20  loss 0.2164  train 91.82%  val 88.10%  sparsity   0.0%
+  epoch   9/20  loss 0.2004  train 92.34%  val 89.18%  sparsity   0.0%
+  epoch  10/20  loss 0.1827  train 93.09%  val 89.50%  sparsity   0.0%
+  epoch  11/20  loss 0.1640  train 93.77%  val 89.67%  sparsity   0.0%
+  epoch  12/20  loss 0.1467  train 94.39%  val 89.72%  sparsity   0.0%
+  epoch  13/20  loss 0.1314  train 94.99%  val 90.20%  sparsity   0.0%
+  epoch  14/20  loss 0.1178  train 95.60%  val 90.12%  sparsity   0.0%
+  epoch  15/20  loss 0.1031  train 96.17%  val 90.43%  sparsity   0.0%
+  epoch  16/20  loss 0.0918  train 96.71%  val 90.37%  sparsity   0.0%
+  epoch  17/20  loss 0.0834  train 97.00%  val 90.27%  sparsity   0.0%
+  epoch  18/20  loss 0.0763  train 97.36%  val 90.00%  sparsity   0.0%
+  epoch  19/20  loss 0.0722  train 97.51%  val 90.33%  sparsity   0.0%
+  epoch  20/20  loss 0.0696  train 97.60%  val 90.35%  sparsity   0.0%
+
+==============================================================
+  test accuracy      89.78%
+  test loss          0.3813
+  parameters         235,146
+  train wall-clock   66.4s over 8440 steps
+  results written to C:\Users\asus\sparse-mlp\results\part2_dense.json
+==============================================================
+=== PART 3: self-pruning to 90% ===
+fashion-mnist: train=(54000, 784) val=(6000, 784) test=(10000, 784) classes=10
+criterion=fisher  schedule=cubic  target=90%  regrow=0.2
+
+  epoch   1/20  loss 0.5915  train 79.21%  val 85.65%  sparsity   0.0%
+  epoch   2/20  loss 0.3583  train 86.84%  val 86.23%  sparsity   0.0%
+  epoch   3/20  loss 0.3206  train 87.96%  val 87.05%  sparsity   0.0%
+  epoch   4/20  loss 0.2870  train 89.44%  val 88.07%  sparsity  19.7%
+  epoch   5/20  loss 0.2693  train 89.90%  val 89.17%  sparsity  36.3%
+  epoch   6/20  loss 0.2448  train 90.76%  val 88.65%  sparsity  50.0%
+  epoch   7/20  loss 0.2264  train 91.49%  val 89.53%  sparsity  61.2%
+  epoch   8/20  loss 0.2069  train 92.12%  val 89.22%  sparsity  72.0%
+  epoch   9/20  loss 0.1916  train 92.82%  val 88.87%  sparsity  78.3%
+  epoch  10/20  loss 0.1781  train 93.35%  val 89.50%  sparsity  83.0%
+  epoch  11/20  loss 0.1707  train 93.62%  val 89.42%  sparsity  86.2%
+  epoch  12/20  loss 0.1607  train 94.16%  val 89.73%  sparsity  88.2%
+  epoch  13/20  loss 0.1514  train 94.50%  val 89.78%  sparsity  89.6%
+  epoch  14/20  loss 0.1429  train 94.81%  val 89.85%  sparsity  89.9%
+  epoch  15/20  loss 0.1345  train 95.21%  val 89.70%  sparsity  90.0%
+  epoch  16/20  loss 0.1278  train 95.50%  val 89.90%  sparsity  90.0%
