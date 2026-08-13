@@ -89,6 +89,18 @@ def test_matmul_batched():
     check_grad(lambda: ((a @ b) * w).sum(), [a, b], names=["a", "b"])
 
 
+def test_matmul_broadcasts_a_shared_operand():
+    """(B, N, K) @ (K, M): the 2-D operand's gradient must sum over the batch.
+
+    This is the matmul equivalent of the `(N, D) + (D,)` broadcasting case --
+    the adjoint for `b` arrives with a leading batch axis that `b` does not
+    have, and it has to be summed away rather than reshaped.
+    """
+    a, b = _p(2, 5, 4), _p(4, 3)
+    w = Tensor(RNG.normal(size=(2, 5, 3)))
+    check_grad(lambda: ((a @ b) * w).sum(), [a, b], names=["a", "b"])
+
+
 def test_matmul_rejects_1d():
     a = _p(4)
     b = _p(4)
@@ -113,6 +125,32 @@ def test_mean(axis, keepdims):
     a = _p(4, 3)
     w = Tensor(RNG.normal(size=(4, 3)))
     check_grad(lambda: (a * w).mean(axis=axis, keepdims=keepdims).sum(), [a], names=["a"])
+
+
+@pytest.mark.parametrize("axis", [(0, 1), (1, 2), (0, 2)])
+@pytest.mark.parametrize("keepdims", [False, True])
+@pytest.mark.parametrize("op", ["sum", "mean"])
+def test_reductions_over_multiple_axes(axis, keepdims, op):
+    """Tuple axes are reachable from the public API, so they are checked.
+
+    `mean` is the one that can go wrong quietly: its adjoint divides by the
+    number of elements reduced, which for a tuple axis is a *product* of
+    dimensions.  Getting that wrong scales the gradient by a constant, which no
+    shape check would catch.
+    """
+    a = _p(3, 4, 5)
+    w = Tensor(RNG.normal(size=(3, 4, 5)))
+    check_grad(
+        lambda: getattr(a * w, op)(axis=axis, keepdims=keepdims).sum(), [a], names=["a"]
+    )
+
+
+@pytest.mark.parametrize("axis", [-1, -2])
+@pytest.mark.parametrize("op", ["sum", "mean"])
+def test_reductions_over_negative_axes(axis, op):
+    a = _p(4, 3)
+    w = Tensor(RNG.normal(size=(4, 3)))
+    check_grad(lambda: getattr(a * w, op)(axis=axis).sum(), [a], names=["a"])
 
 
 def test_mean_scaling_is_not_sum():
