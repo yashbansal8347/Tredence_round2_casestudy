@@ -166,6 +166,16 @@ connection revived in the last hundred steps is strictly worse than the one it
 displaced: it contributes nothing yet, and the displaced one contributed
 something.
 
+**And it does not help here.** The ablation puts regrowth at 89.28 ±0.13 against
+89.27 ±0.18 without it, over 5 seeds — a 0.01 pp difference against a 0.15 pp
+spread. I am keeping the mechanism because it is correct, tested, and the piece
+that makes `dense_grad` earn its place in the design; but the honest reading of
+this experiment is that on a 3-layer MLP at 90% sparsity, a gradual schedule
+plus a fine-tuning tail already finds a topology good enough that reallocation
+has nothing to recover. The conditions under which I would expect it to pay —
+higher sparsity, or depth enough that early layers mis-allocate their share of
+the budget — are not tested here, and I am not going to claim them.
+
 ---
 
 ## 2. What does the engine compute as "the gradient of a masked weight", and why is that the right choice?
@@ -275,19 +285,30 @@ cheap price for the correctness.
 
 ## 3. Where does the autodiff engine bottleneck, and how would you optimise it?
 
-Measured, not guessed — 784-256-128-10 at batch 128, one training step:
+Measured, not guessed — 784-256-128-10 at batch 128, one training step,
+best-of-200 on an idle machine (`python -m train.profile_engine`, raw output in
+`results/engine_profile.json`):
 
 | stage | time | note |
 |---|---|---|
-| raw NumPy forward (no graph) | 1.08 ms | the BLAS floor for this arithmetic |
-| forward through the engine | 2.20 ms | ~2× the floor: graph overhead |
-| forward + backward | 5.35 ms | backward ≈ 2× forward, as expected |
-| **Adam step** | **8.02 ms** | **larger than forward + backward combined** |
-| full step | 13.3 ms | |
-| topological sort | 0.011 ms | 16 nodes — not the problem |
+| raw NumPy forward (no graph) | 0.75 ms | the BLAS floor for this arithmetic |
+| forward through the engine | 1.21 ms | 1.6× the floor: graph overhead |
+| forward + backward | 3.15 ms | backward ≈ 1.6× forward |
+| **Adam step** | **3.53 ms** | **the single largest component** |
+| full step | 8.96 ms | |
+| topological sort | 0.014 ms | 16 nodes — not the problem |
 
-**The bottleneck is the optimizer, not the graph.** That is the opposite of the
+**The bottleneck is the optimizer, not the graph** — Adam is 39% of the step and
+slightly exceeds forward and backward combined. That is the opposite of the
 intuitive answer, and it is why the table above exists.
+
+One honesty note on the table: the parts sum to 6.7 ms against a measured 9.0 ms
+for the whole. That gap is real, not sloppy arithmetic. Each stage benchmarked
+in isolation runs in a tight loop with only its own working set resident, while
+the full step touches activations, parameters and both Adam moments in
+succession and pays the cache misses. Timing components separately
+systematically flatters them, which is worth knowing before optimising against
+such a table.
 
 The reason is arithmetic intensity. The matmuls are large, contiguous and land
 in BLAS, which is blocked, vectorised and multi-threaded. Adam touches all 235k
@@ -298,13 +319,21 @@ is entirely memory-bandwidth-bound, and NumPy gives no way to fuse those passes.
 
 Two real wins already taken, both found by profiling:
 
-1. **`np.power` with an integer-array exponent cost 13.3 ms/step** for the
-   per-element bias correction — more than forward and backward together.
-   Tabulating $1 - \beta^t$ and reading it with a fancy index: 2.2 ms.
-2. **A float64 lookup table silently promoted the whole float32 update to
-   float64**, taking the multiply/sqrt/divide chain from 2.6 to 6.0 ms. Caching
-   the table per dtype fixed it. Net effect of the two: Adam 16.9 → 8.0 ms, the
-   full step 21.0 → 13.3 ms.
+Micro-benchmarks below are per 200k-element parameter (layer 0), both betas:
+
+1. **`np.power` with an integer-array exponent cost 13.97 ms** for the
+   per-element bias correction — several times the entire forward and backward
+   pass. Tabulating $1 - \beta^t$ and reading it with a fancy index costs
+   **1.13 ms**, a 12.3× reduction, for bit-identical values.
+2. **A float64 lookup table then silently promoted the whole float32 update to
+   float64**, taking the multiply/sqrt/divide chain from **1.93 → 3.95 ms** for
+   precision nobody asked for. Caching the table per dtype fixed it. The table
+   is still *built* in float64 so the `1 - 0.999` cancellation happens in double
+   precision; only the finished factor is rounded.
+
+Together those took the two dominant terms of the update from ~17.9 ms to
+~3.1 ms per large parameter. The full training step went from 21.0 to 13.3 ms
+when measured under load; on an idle machine the current code sits at 8.96 ms.
 
 What I would do next, in the order I would do it:
 
@@ -341,11 +370,12 @@ and avoiding the interpreter in the inner loop entirely.
 
 ### Start with what this repository actually measured, because it constrains the answer
 
-At 90% sparsity the model needs **10.0× fewer FLOPs** and **~5× less weight
-memory** — and the NumPy CSC path is **3.7× *slower* than the dense path at
-batch 1** and 11× slower at batch 32. The crossover where sparse wins on
-wall-clock is around **99% sparsity** (see README). Unstructured sparsity at 90%
-does not pay for itself on a CPU with a good BLAS.
+At 90% sparsity the model needs **9.93× fewer FLOPs** and **4.93× less weight
+memory** — and the NumPy CSC path is **3.2× *slower* than the dense path at
+batch 1** and 8× slower at batch 32. The measured crossover where sparse wins on
+wall-clock is **99% sparsity at batch 32** (1.10×), and batch 1 never wins even
+at 99.5%. Unstructured sparsity at 90% does not pay for itself on a CPU with a
+good BLAS.
 
 Anyone who ships "90% sparse, therefore 10× faster" without measuring has
 shipped a regression. So the serving design has to be built around that fact,
@@ -368,9 +398,10 @@ sparsity the indices cost as much as the values.
 ### Making sparsity actually fast, if you need it to be
 
 The reason unstructured sparsity loses is memory access, not arithmetic: a
-gather of 20k scattered float32s costs more than the entire dense GEMV of 200k
-contiguous ones (measured: 0.070 ms vs 0.018 ms). Prefetching and SIMD both
-defeat it. The fixes, in increasing order of effort:
+gather of 19,889 scattered float32s costs more than the entire dense GEMV of
+200,704 contiguous ones (measured: **0.126 ms vs 0.039 ms** — 3.2x the cost for
+10x fewer values). Prefetching and SIMD both defeat it. The fixes, in increasing
+order of effort:
 
 - **Structured / block sparsity.** Prune 4×1 or 4×4 blocks rather than
   individual weights, so each surviving block is a contiguous SIMD-width load.
@@ -379,9 +410,12 @@ defeat it. The fixes, in increasing order of effort:
 - **A compiled SpMM kernel** with register blocking and cache tiling instead of
   a `(N, nnz)` intermediate — the current kernel materialises one value per
   nonzero per row, which is the thing a real kernel exists to avoid.
-- **Batch aggressively.** Sparse wins earlier at larger batch (at 99% it is 1.19×
-  at batch 32 but still 0.68× at batch 1), because the weight gather is amortised
-  across the batch. Which points at the serving architecture below.
+- **Batch aggressively.** Sparse wins earlier at larger batch (at 99% it is
+  1.10x at batch 32 but only 0.61x at batch 1; at 99.5%, 1.56x versus 0.71x),
+  because the weight gather is amortised across the batch. Batch 1 never wins at
+  any sparsity tested -- below ~0.05 ms both paths are dominated by NumPy's
+  per-call dispatch overhead rather than by arithmetic. Which points squarely at
+  the serving architecture below.
 
 ### The serving architecture
 

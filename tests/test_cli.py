@@ -230,6 +230,37 @@ def _tiny_dataset():
     return load_spirals(n_per_class=20, seed=0)
 
 
+def test_pareto_table_excludes_criterion_ablations():
+    """Only Fisher and magnitude belong on the Pareto curve.
+
+    `taylor` and `movement` are criterion ablations and carry no tag, so a
+    filter on `not tag` alone lets them through -- and with the label computed
+    as "fisher or else magnitude", they rendered *as* the magnitude baseline.
+    The table then showed three different accuracies at 90% all named
+    "magnitude", which is a table that actively misinforms.
+    """
+    import train.report as report
+    from train.sweep import summarise
+
+    runs = []
+    for seed in range(3):
+        for crit, acc in (("fisher", 0.8928), ("magnitude", 0.8903),
+                          ("taylor", 0.8920), ("movement", 0.8909)):
+            runs.append({"criterion": crit, "tag": "", "target_sparsity": 0.9,
+                         "seed": seed, "test_acc": acc + 0.0001 * seed,
+                         "achieved_prunable_sparsity": 0.9,
+                         "flop_reduction": 9.93, "n_active_params": 23869})
+    sweep = {"meta": {"seeds": [0, 1, 2]}, "runs": runs,
+             "summary": summarise(runs, ["magnitude", "fisher"])}
+
+    table = report.pareto_table(sweep)
+    assert table.count("| magnitude |") == 1, "the baseline must appear exactly once"
+    assert "taylor" not in table and "movement" not in table
+    # ...but they must still be visible in the ablation table.
+    ablation = report.ablation_table(sweep)
+    assert "taylor" in ablation and "movement" in ablation
+
+
 def test_claim_anchors_on_the_strongest_level_and_still_reports_the_weak_one():
     """The claim must not quietly drop a sparsity level that failed to resolve.
 

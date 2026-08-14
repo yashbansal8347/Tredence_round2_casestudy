@@ -140,10 +140,12 @@ def plot_pareto(sweep: Dict, out: str) -> None:
     leg = ax.legend(frameon=False, fontsize=9, loc="lower left")
     for t in leg.get_texts():
         t.set_color(INK_2)
-    fig.suptitle("Fashion-MNIST 784-256-128-10  |  mean +- 1 sd over "
+    # tight_layout must reserve the strip the suptitle sits in, or the caption is
+    # clipped off the bottom of the canvas.
+    fig.suptitle("Fashion-MNIST 784-256-128-10  |  mean ±1 sd over "
                  f"{len(sweep['meta']['seeds'])} seeds",
-                 color=INK_2, fontsize=10, y=0.02)
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
+                 color=INK_2, fontsize=10, y=0.015)
+    fig.tight_layout(rect=(0, 0.055, 1, 1))
     fig.savefig(out, dpi=160, facecolor="white")
     plt.close(fig)
     print(f"  wrote {out}")
@@ -193,43 +195,54 @@ def plot_learning_curves(dense: Optional[Dict], sparse: Optional[Dict], out: str
 
 
 def plot_ablation(sweep: Dict, out: str) -> None:
-    """Every 90% variant, with each seed drawn as a dot over the mean bar."""
+    """Every 90% variant as a dot plot: mean, +-1 sd, and each individual seed.
+
+    Deliberately dots rather than bars.  The whole range here spans about 1
+    accuracy point on an 89% base, so a zero-based bar chart would compress
+    every difference into invisibility -- and a bar chart with a truncated axis
+    is worse, because bar *length* is the encoding and truncating it makes a
+    0.25 pp gap look like a factor of two.  A dot encodes position only, so a
+    non-zero axis is honest.
+    """
     runs = [r for r in sweep["runs"] if r["target_sparsity"] == 0.9]
     if not runs:
         return
     groups: Dict[str, List[float]] = {}
     for r in runs:
-        name = r["criterion"] + (f"\n({r['tag']})" if r["tag"] else "")
+        name = r["criterion"] + (f" ({r['tag']})" if r["tag"] else "")
         groups.setdefault(name, []).append(r["test_acc"] * 100)
-    order = sorted(groups, key=lambda k: -np.mean(groups[k]))
+    # Best at the top of the chart.
+    order = sorted(groups, key=lambda k: np.mean(groups[k]))
 
-    fig, ax = plt.subplots(figsize=(11.0, 5.0))
+    fig, ax = plt.subplots(figsize=(10.5, 4.8))
     fig.patch.set_facecolor("white")
     rng = np.random.default_rng(0)
     for i, name in enumerate(order):
         vals = np.array(groups[name])
-        base = name.split("\n")[0]
+        base = name.split(" ")[0]
         color = SERIES.get(base, {}).get("color", INK_3)
-        if "\n" in name:
-            color = INK_3
-        ax.bar(i, vals.mean(), width=0.6, color=color, alpha=0.30, linewidth=0)
-        ax.errorbar(i, vals.mean(), yerr=vals.std(ddof=1) if len(vals) > 1 else 0,
-                    color=color, capsize=5, linewidth=2.0, zorder=3)
-        # Individual seeds: with n=5 the reader should see the actual spread,
-        # not just a summary that could hide an outlier driving the mean.
-        ax.scatter(i + rng.uniform(-0.13, 0.13, len(vals)), vals, s=26, color=color,
-                   edgecolor="white", linewidth=1.0, zorder=4)
-        ax.annotate(f"{vals.mean():.2f}", xy=(i, vals.mean()), xytext=(0, 26),
+        sd = vals.std(ddof=1) if len(vals) > 1 else 0.0
+        # Individual seeds first, behind the summary: with n=5 the reader should
+        # see the real spread, not a summary that could hide one outlier.
+        ax.scatter(vals, i + rng.uniform(-0.11, 0.11, len(vals)), s=22, color=color,
+                   alpha=0.45, edgecolor="none", zorder=2)
+        ax.errorbar(vals.mean(), i, xerr=sd, color=color, capsize=4,
+                    linewidth=2.0, zorder=3)
+        ax.scatter([vals.mean()], [i], s=64, color=color, edgecolor="white",
+                   linewidth=1.4, zorder=4)
+        ax.annotate(f"{vals.mean():.2f}", xy=(vals.mean(), i), xytext=(0, 11),
                     textcoords="offset points", ha="center", fontsize=9,
                     fontweight="bold", color=INK)
 
-    ax.set_xticks(range(len(order)))
-    ax.set_xticklabels(order, fontsize=9, color=INK_2)
-    _style(ax, "", "test accuracy (%)",
-           "Criterion and schedule ablation at 90% sparsity (dots = individual seeds)")
+    ax.set_yticks(range(len(order)))
+    ax.set_yticklabels(order, fontsize=9.5, color=INK_2)
+    ax.set_ylim(-0.7, len(order) - 0.3)
+    _style(ax, "test accuracy (%)  —  mean, ±1 sd, and each of 5 seeds", "",
+           "Criterion and schedule ablation at 90% sparsity")
     lo = min(min(v) for v in groups.values())
     hi = max(max(v) for v in groups.values())
-    ax.set_ylim(lo - 0.6, hi + 0.8)
+    pad = 0.12 * (hi - lo)
+    ax.set_xlim(lo - pad, hi + pad)
     fig.tight_layout()
     fig.savefig(out, dpi=160, facecolor="white")
     plt.close(fig)

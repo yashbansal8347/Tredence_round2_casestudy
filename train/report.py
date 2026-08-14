@@ -40,15 +40,23 @@ def pareto_table(sweep: Dict) -> str:
             f"| 0% | — (dense) | 0.00% | **{dense['test_acc']['mean'] * 100:.2f} ± "
             f"{dense['test_acc']['std'] * 100:.2f}** | — | 1.00× | "
             f"{dense['n_active_params']['mean']:,.0f} |")
+    # Only the two criteria that form the Pareto curve.  `taylor` and `movement`
+    # are untagged too (they are criterion ablations, not schedule ablations), so
+    # filtering on `not tag` alone let them through -- and since the label was
+    # "fisher or else magnitude", they were rendered *as* the magnitude baseline.
+    # That put three different numbers in the table under one name.
+    curve = {"fisher", "magnitude"}
     ordered = sorted(
-        (g for g in groups.values() if g["target_sparsity"] > 0.0 and not g["tag"]),
+        (g for g in groups.values()
+         if g["target_sparsity"] > 0.0 and not g["tag"] and g["criterion"] in curve),
         key=lambda g: (g["target_sparsity"], g["criterion"]))
+    labels = {"fisher": "**Fisher (ours)**", "magnitude": "magnitude"}
     for g in ordered:
         delta = ""
         if dense:
             d = (g["test_acc"]["mean"] - dense["test_acc"]["mean"]) * 100
             delta = f"{d:+.2f}"
-        name = "**Fisher (ours)**" if g["criterion"] == "fisher" else "magnitude"
+        name = labels.get(g["criterion"], g["criterion"])
         rows.append(
             f"| {g['target_sparsity']:.0%} | {name} | "
             f"{g['achieved_sparsity']['mean']:.2%} | "

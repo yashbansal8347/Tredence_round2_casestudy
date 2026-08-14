@@ -1,0 +1,163 @@
+{
+  "trained_model": {
+    "path": "part3_fisher_s90_model.npz",
+    "sizes": [
+      784,
+      256,
+      128,
+      10
+    ],
+    "overall_sparsity": 0.8984928512498618,
+    "n_params": 235146,
+    "n_active_params": 23869,
+    "batch_size": 1,
+    "nnz": 23475,
+    "sparse_flops": 47344,
+    "dense_flops": 469898,
+    "flop_reduction": 9.925185873605948,
+    "sparse_bytes": 190964,
+    "dense_bytes": 940584,
+    "byte_reduction": 4.925451917638926
+  },
+  "trained_model_timing": [
+    {
+      "batch_size": 1,
+      "dense_ms": 0.06599999869649764,
+      "sparse_ms": 0.21259999994072132,
+      "speedup": 0.3104421388283172,
+      "flop_reduction": 9.925185873605948
+    },
+    {
+      "batch_size": 8,
+      "dense_ms": 0.29939999876660295,
+      "sparse_ms": 2.018500001213397,
+      "speedup": 0.14832796561140563,
+      "flop_reduction": 9.925185873605948
+    },
+    {
+      "batch_size": 64,
+      "dense_ms": 0.7556999989901669,
+      "sparse_ms": 13.187200000174926,
+      "speedup": 0.057305568959304685,
+      "flop_reduction": 9.925185873605948
+    },
+    {
+      "batch_size": 512,
+      "dense_ms": 3.6808999993809266,
+      "sparse_ms": 246.70770000011544,
+      "speedup": 0.014920085588650878,
+      "flop_reduction": 9.925185873605948
+    }
+  ],
+  "crossover_sweep": [
+    {
+      "sparsity": 0.5,
+      "batch_size": 1,
+      "nnz": 117162,
+      "dense_ms": 0.1126000006479444,
+      "sparse_ms": 1.0579999998299172,
+      "speedup": 0.10642722180155562,
+      "flop_reduction": 2.0019683194301248
+    },
+    {
+      "sparsity": 0.5,
+      "batch_size": 32,
+      "nnz": 117162,
+      "dense_ms": 0.395500001104665,
+      "sparse_ms": 50.22310000094876,
+      "speedup": 0.00787486238597764,
+      "flop_reduction": 2.0019683194301248
+    },
+    {
+      "sparsity": 0.9,
+      "batch_size": 1,
+      "nnz": 23625,
+      "dense_ms": 0.06060000123397913,
+      "sparse_ms": 0.189200000022538,
+      "speedup": 0.32029598957061467,
+      "flop_reduction": 9.862689950465956
+    },
+    {
+      "sparsity": 0.9,
+      "batch_size": 32,
+      "nnz": 23625,
+      "dense_ms": 0.6202999993547564,
+      "sparse_ms": 4.9629999994067475,
+      "speedup": 0.12498488805740561,
+      "flop_reduction": 9.862689950465956
+    },
+    {
+      "sparsity": 0.95,
+      "batch_size": 1,
+      "nnz": 11939,
+      "dense_ms": 0.05330000021785963,
+      "sparse_ms": 0.11950000043725595,
+      "speedup": 0.44602510479357743,
+      "flop_reduction": 19.359673698088333
+    },
+    {
+      "sparsity": 0.95,
+      "batch_size": 32,
+      "nnz": 11939,
+      "dense_ms": 0.6284999999479624,
+      "sparse_ms": 2.643900001203292,
+      "speedup": 0.23771700883615846,
+      "flop_reduction": 19.359673698088333
+    },
+    {
+      "sparsity": 0.98,
+      "batch_size": 1,
+      "nnz": 4696,
+      "dense_ms": 0.05129999954078812,
+      "sparse_ms": 0.09310000132245477,
+      "speedup": 0.551020395403744,
+      "flop_reduction": 48.01737175556918
+    },
+    {
+      "sparsity": 0.98,
+      "batch_size": 32,
+      "nnz": 4696,
+      "dense_ms": 0.5789999995613471,
+      "sparse_ms": 0.8012999987840885,
+      "speedup": 0.7225758148507866,
+      "flop_reduction": 48.01737175556918
+    },
+    {
+      "sparsity": 0.99,
+      "batch_size": 1,
+      "nnz": 2265,
+      "dense_ms": 0.05200000123295467,
+      "sparse_ms": 0.08570000136387534,
+      "speedup": 0.6067677993628825,
+      "flop_reduction": 95.43013809910641
+    },
+    {
+      "sparsity": 0.99,
+      "batch_size": 32,
+      "nnz": 2265,
+      "dense_ms": 0.5299000004015397,
+      "sparse_ms": 0.4813999985344708,
+      "speedup": 1.1007478230467758,
+      "flop_reduction": 95.43013809910641
+    },
+    {
+      "sparsity": 0.995,
+      "batch_size": 1,
+      "nnz": 1186,
+      "dense_ms": 0.052800000048591755,
+      "sparse_ms": 0.07430000005115289,
+      "speedup": 0.7106325708242375,
+      "flop_reduction": 169.88358640636298
+    },
+    {
+      "sparsity": 0.995,
+      "batch_size": 32,
+      "nnz": 1186,
+      "dense_ms": 0.5708000007871306,
+      "sparse_ms": 0.3664999985630857,
+      "speedup": 1.5574352060710273,
+      "flop_reduction": 169.88358640636298
+    }
+  ],
+  "lowest_sparsity_where_sparse_wins": 0.99
+}

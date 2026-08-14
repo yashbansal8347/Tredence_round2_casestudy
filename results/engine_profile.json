@@ -1,0 +1,29 @@
+{
+  "config": {
+    "sizes": [
+      784,
+      256,
+      128,
+      10
+    ],
+    "batch_size": 128,
+    "repeats": 200,
+    "n_params": 235146,
+    "graph_nodes": 16
+  },
+  "step_timings_ms": {
+    "raw_numpy_forward": 0.7471999997505918,
+    "engine_forward": 1.2089999981981236,
+    "engine_forward_backward": 3.146700000797864,
+    "adam_step": 3.5255999991932185,
+    "topological_sort": 0.014399998690350913,
+    "full_training_step": 8.958899999925052
+  },
+  "sparse_microbenchmark": {
+    "gather_only_ms": 0.12560000141093042,
+    "gather_plus_reduceat_ms": 0.18760000057227444,
+    "dense_gemv_ms": 0.03870000000461005,
+    "layer0_nnz": 19889,
+    "layer0_dense_macs": 200704
+  }
+}

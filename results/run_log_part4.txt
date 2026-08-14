@@ -77,3 +77,112 @@ fashion-mnist: train=(54000, 784) val=(6000, 784) test=(10000, 784) classes=10
   [ 72/80]  movement            s=0.90 seed=3  acc=89.21%  achieved=90.00%  (80s, eta 24m)
   [ 73/80]    fisher/oneshot    s=0.90 seed=3  acc=88.22%  achieved=90.00%  (81s, eta 21m)
   [ 74/80]    fisher/no-regrow  s=0.90 seed=3  acc=89.39%  achieved=90.00%  (355s, eta 18m)
+  [ 75/80]    fisher/linear     s=0.90 seed=3  acc=88.94%  achieved=90.00%  (105s, eta 15m)
+  [ 76/80]    taylor            s=0.90 seed=4  acc=89.36%  achieved=90.00%  (193s, eta 12m)
+  [ 77/80]  movement            s=0.90 seed=4  acc=89.00%  achieved=90.00%  (176s, eta 9m)
+  [ 78/80]    fisher/oneshot    s=0.90 seed=4  acc=88.81%  achieved=90.00%  (180s, eta 6m)
+  [ 79/80]    fisher/no-regrow  s=0.90 seed=4  acc=89.38%  achieved=90.00%  (185s, eta 3m)
+  [ 80/80]    fisher/linear     s=0.90 seed=4  acc=89.14%  achieved=90.00%  (193s, eta 0m)
+
+======================================================================================
+SPARSITY-ACCURACY (mean +- sd over seeds)
+======================================================================================
+group                        target   achieved         test acc %   FLOP red.
+dense@0.0                       0%     0.00%       89.65 +- 0.08       1.00x
+fisher/linear@0.9              90%    90.00%       89.04 +- 0.10       9.93x
+fisher/no-regrow@0.9           90%    90.00%       89.27 +- 0.18       9.93x
+fisher/oneshot@0.9             90%    90.00%       88.39 +- 0.28       9.93x
+fisher@0.5                     50%    50.00%       89.53 +- 0.21       2.00x
+fisher@0.75                    75%    75.00%       89.51 +- 0.13       3.99x
+fisher@0.9                     90%    90.00%       89.28 +- 0.13       9.93x
+fisher@0.95                    95%    95.00%       88.80 +- 0.09      19.69x
+fisher@0.98                    98%    98.00%       87.70 +- 0.20      48.03x
+magnitude@0.5                  50%    50.00%       89.49 +- 0.14       2.00x
+magnitude@0.75                 75%    75.00%       89.37 +- 0.16       3.99x
+magnitude@0.9                  90%    90.00%       89.03 +- 0.17       9.93x
+magnitude@0.95                 95%    95.00%       88.16 +- 0.31      19.69x
+magnitude@0.98                 98%    98.00%       84.75 +- 1.51      48.03x
+movement@0.9                   90%    90.00%       89.09 +- 0.09       9.94x
+taylor@0.9                     90%    90.00%       89.20 +- 0.16       9.93x
+
+======================================================================================
+PAIRED COMPARISON: fisher - magnitude (same seed = same init & batch order)
+======================================================================================
+ sparsity    diff (pp)            95% CI (pp)     p (t)  p (sign)    wins
+     50%      +0.036   [ -0.097,  +0.169]    0.4934    0.3750    4/5
+     75%      +0.140   [ -0.108,  +0.388]    0.1919    1.0000    3/5
+     90%      +0.256   [ -0.104,  +0.616]    0.1192    0.3750    4/5
+     95%      +0.638   [ +0.280,  +0.996]    0.0077    0.0625    5/5
+     98%      +2.944   [ +0.952,  +4.936]    0.0148    0.0625    5/5
+
+wrote C:\Users\asus\sparse-mlp\results\part4_sweep.json
+wrote C:\Users\asus\sparse-mlp\results\part4_sweep.csv
+=== PART 4: cost benchmark ===
+exact cost of the trained pruned model (counted, not timed):
+  active params    23,869 / 235,146
+  stored nonzeros  23,475
+  FLOPs / example  47,344 vs 469,898 dense  (9.93x fewer)
+  weight bytes     190,964 vs 940,584 dense  (4.93x smaller)
+
+wall-clock for the trained model (best of 50):
+   batch   dense ms   sparse ms   speedup
+       1     0.0660      0.2126     0.31x
+       8     0.2994      2.0185     0.15x
+      64     0.7557     13.1872     0.06x
+     512     3.6809    246.7077     0.01x
+
+crossover sweep -- random masks, same architecture:
+   sparsity  batch   dense ms   sparse ms   speedup  FLOP red.
+     50.0%      1     0.1126      1.0580     0.11x      2.00x
+     50.0%     32     0.3955     50.2231     0.01x      2.00x
+     90.0%      1     0.0606      0.1892     0.32x      9.86x
+     90.0%     32     0.6203      4.9630     0.12x      9.86x
+     95.0%      1     0.0533      0.1195     0.45x     19.36x
+     95.0%     32     0.6285      2.6439     0.24x     19.36x
+     98.0%      1     0.0513      0.0931     0.55x     48.02x
+     98.0%     32     0.5790      0.8013     0.72x     48.02x
+     99.0%      1     0.0520      0.0857     0.61x     95.43x
+     99.0%     32     0.5299      0.4814     1.10x     95.43x  <-- sparse wins
+     99.5%      1     0.0528      0.0743     0.71x    169.88x
+     99.5%     32     0.5708      0.3665     1.56x    169.88x  <-- sparse wins
+
+Interpretation: the FLOP and byte reductions above are exact and
+hardware-independent. The wall-clock columns are NumPy-specific -- at
+90% sparsity the dense path is faster, because gathering scattered
+values defeats the prefetcher and SIMD while the dense matmul is
+cache-resident and lands in BLAS. See README.md and DESIGN.md.
+
+wrote C:\Users\asus\sparse-mlp\results\cost_benchmark.json
+=== engine profile ===
+one training step, [784, 256, 128, 10] at batch 128, 235,146 parameters, best of 200:
+
+  stage                              ms
+  raw_numpy_forward               1.592
+  engine_forward                  1.264
+  engine_forward_backward         3.003
+  adam_step                       3.098
+  topological_sort                0.012
+  full_training_step              9.476
+
+  graph size: 16 nodes
+  graph overhead on forward: 0.79x the BLAS floor
+  optimizer share of the step: 33%
+
+why the sparse path loses at 90% sparsity (layer 0, batch 1):
+  gather of 19,889 scattered values   0.1649 ms
+  ... plus the segmented reduction         0.1045 ms
+  entire dense GEMV over 200,704 values  0.0238 ms
+
+  The gather alone costs 6.9x the whole dense
+  matmul, despite touching 10x
+  fewer values. Scattered access defeats prefetch and SIMD; the dense
+  weight matrix is contiguous, cache-resident and handled by BLAS.
+
+wrote C:\Users\asus\sparse-mlp\results\engine_profile.json
+=== figures + README tables ===
+rendering figures from results/ ...
+  wrote C:\Users\asus\sparse-mlp\results\pareto.png
+  wrote C:\Users\asus\sparse-mlp\results\ablation_90.png
+  wrote C:\Users\asus\sparse-mlp\results\learning_curves.png
+updated C:\Users\asus\sparse-mlp\README.md from part4_sweep.json
+=== ALL DONE ===

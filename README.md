@@ -11,6 +11,15 @@ dense baseline — **0.57 points** for **9.93× fewer inference FLOPs** and 4.93
 smaller weights. The sparse forward path agrees with the dense one on **100% of
 all 10,000 test predictions**.
 
+**The result the evidence actually supports** is a trend, and it is the reason
+to prefer a saliency criterion over magnitude at all. Averaged over 5 seeds,
+Fisher/OBD saliency beats magnitude pruning by +0.04 pp at 50% sparsity, +0.26 pp
+at 90% (not statistically resolved), **+0.64 pp at 95%** (p = 0.008) and
+**+2.94 pp at 98%** (p = 0.015). Curvature information is worth nothing when the
+budget is loose and a great deal when it is tight. Full numbers, intervals and
+the places the difference *fails* to resolve are in
+[Part 4](#part-4--the-evidence).
+
 ---
 
 ## What is and is not hand-written
@@ -150,8 +159,10 @@ the fresh-parameter step at 1e-9 relative.
 `python -m train.train_dense` → **89.78%** test accuracy, 20 epochs, 66 seconds.
 
 784-256-128-10, ReLU, Adam (hand-written, decoupled weight decay), batch 128,
-cosine LR decay with 200-step warm-up. Learning curves are in
-`results/learning_curves.png`; raw per-epoch numbers in `results/part2_dense.json`.
+cosine LR decay with 200-step warm-up. Raw per-epoch numbers in
+`results/part2_dense.json`.
+
+![Learning curves](results/learning_curves.png)
 
 **Initialisation.** `W ~ N(0, gain/fan_in)`. A pre-activation
 `z_j = Σᵢ xᵢ W_ij` sums `fan_in` independent terms, so
@@ -228,6 +239,17 @@ nothing. A revived connection enters at exactly `w = 0`, so it perturbs the
 function not at all on the step it appears; the regrowth fraction is annealed to
 zero on a cosine so the topology freezes with time left to converge into it.
 
+**Regrowth does not measurably help at this scale, and the ablation says so.**
+89.28 ±0.13 with it versus **89.27 ±0.18** without, over 5 seeds — a 0.01 pp
+difference against a 0.15 pp spread, which is nothing. The mechanism is
+implemented and tested (connections genuinely die and come back, with clean
+optimizer state), and it is the right machinery to have; but on a 3-layer MLP at
+90% sparsity, gradual pruning plus a fine-tuning tail already finds a good
+topology, and there is nothing left for reallocation to recover. I would expect
+it to matter at higher sparsity or on a network deep enough for early layers to
+mis-allocate their budget — that is a hypothesis this sweep does not test, not a
+result it supports.
+
 ---
 
 ## Part 4 — the evidence
@@ -241,23 +263,41 @@ removed connections have no entry in the data structure at all. It is verified
 against the dense path on 100% of the test set and fuzz-tested over 400 random
 sparsity patterns.
 
-But wall-clock is where honesty is required:
+Reproduce all of this with `python -m train.benchmark_cost`; raw output is in
+`results/cost_benchmark.json`. But wall-clock is where honesty is required:
 
 | batch | dense | CSC sparse | speedup | FLOP reduction |
 |---|---|---|---|---|
-| 1 | 0.034 ms | 0.150 ms | **0.23×** | 9.93× |
-| 8 | 0.221 ms | 0.929 ms | **0.24×** | 9.93× |
-| 64 | 0.611 ms | 9.60 ms | **0.06×** | 9.93× |
-| 512 | 1.44 ms | 183 ms | **0.01×** | 9.93× |
+| 1 | 0.066 ms | 0.213 ms | **0.31×** | 9.93× |
+| 8 | 0.299 ms | 2.02 ms | **0.15×** | 9.93× |
+| 64 | 0.756 ms | 13.2 ms | **0.06×** | 9.93× |
+| 512 | 3.68 ms | 247 ms | **0.01×** | 9.93× |
 
 **At 90% sparsity the sparse path is slower, and I am not going to report the
-FLOP number as if it were a speedup.** The reason is measurable: gathering 20k
-scattered float32s costs 0.070 ms, while the *entire* dense GEMV over 200k
-contiguous values costs 0.018 ms. At these matrix sizes the dense matmul is not
-FLOP-bound at all — it is cache-resident and SIMD-friendly — so trading 10× the
-arithmetic for random access is a bad trade. Sweeping sparsity finds the
-crossover at roughly **99%**, where the sparse path finally wins (1.19× at batch
-32, 1.49× at 99.5%).
+FLOP number as if it were a speedup.** The reason is measurable
+(`python -m train.profile_engine`): gathering the 19,889 scattered float32s of
+layer 0 costs **0.126 ms**, while the *entire* dense GEMV over its 200,704
+contiguous values costs **0.039 ms**. The gather alone is 3.2× the cost of the
+whole dense matmul while touching 10× fewer values. At these matrix sizes the
+dense matmul is not FLOP-bound at all — the weight matrix is contiguous,
+cache-resident and handled by BLAS — so trading 10× the arithmetic for random
+access is a bad trade.
+
+Sweeping sparsity locates the crossover at **99%**:
+
+| sparsity | speedup @ batch 1 | speedup @ batch 32 |
+|---|---|---|
+| 90% | 0.32× | 0.12× |
+| 95% | 0.45× | 0.24× |
+| 98% | 0.55× | 0.72× |
+| **99%** | 0.61× | **1.10×** |
+| 99.5% | 0.71× | **1.56×** |
+
+Two things that fall out of this and are worth stating. Sparse wins earlier at
+larger batch, because the weight gather is amortised across the batch — which is
+an argument for request batching in serving, not against sparsity. And batch-1
+never wins even at 99.5%, because at that size both paths are dominated by NumPy
+per-call dispatch overhead (~0.05 ms floor) rather than by arithmetic.
 
 So the defensible cost claims are the hardware-independent ones — **9.93× fewer
 FLOPs** and **9.8× fewer active parameters**, both exact — plus **4.93× smaller
@@ -273,14 +313,26 @@ compiled SpMM kernel, not a better NumPy expression — see
 
 ### Sparsity–accuracy Pareto curve
 
-_(`results/pareto.png` — regenerated by `python -m train.plots`.)_
+![Sparsity-accuracy Pareto curve](results/pareto.png)
 
 Raw numbers: `results/part4_sweep.csv` (per-run) and `results/part4_sweep.json`
 (per-run plus aggregates and significance tests). 5 seeds per point; the band is
 ±1 sd.
 
 <!--PARETO_TABLE-->
-> **Part 4 results are being regenerated and will land in the next commit.** Run `python -m train.sweep --ablation` to produce them, then `python -m train.plots && python -m train.report`.
+| target | criterion | achieved sparsity | test accuracy (%) | vs dense (pp) | FLOP reduction | active weights |
+|---|---|---|---|---|---|---|
+| 0% | — (dense) | 0.00% | **89.65 ± 0.08** | — | 1.00× | 235,146 |
+| 50% | **Fisher (ours)** | 50.00% | 89.53 ± 0.21 | -0.12 | 2.00× | 117,770 |
+| 50% | magnitude | 50.00% | 89.49 ± 0.14 | -0.16 | 2.00× | 117,770 |
+| 75% | **Fisher (ours)** | 75.00% | 89.51 ± 0.13 | -0.14 | 3.99× | 59,082 |
+| 75% | magnitude | 75.00% | 89.37 ± 0.16 | -0.28 | 3.99× | 59,082 |
+| 90% | **Fisher (ours)** | 90.00% | 89.28 ± 0.13 | -0.37 | 9.93× | 23,869 |
+| 90% | magnitude | 90.00% | 89.03 ± 0.17 | -0.62 | 9.93× | 23,869 |
+| 95% | **Fisher (ours)** | 95.00% | 88.80 ± 0.09 | -0.85 | 19.69× | 12,132 |
+| 95% | magnitude | 95.00% | 88.16 ± 0.31 | -1.49 | 19.69× | 12,131 |
+| 98% | **Fisher (ours)** | 98.00% | 87.70 ± 0.20 | -1.95 | 48.03× | 5,089 |
+| 98% | magnitude | 98.00% | 84.75 ± 1.51 | -4.90 | 48.03× | 5,089 |
 <!--/PARETO_TABLE-->
 
 ### Baseline comparison, and whether the difference is real
@@ -299,22 +351,64 @@ assumes almost nothing. When they agree, the conclusion is safe. Note the sign
 test's floor at n=5 is p=0.0625, so it can never reach p<0.05 — it is a
 robustness check on the *t*-test, not a replacement.
 
+**The headline finding is a trend, not a single number.** Fisher's advantage is
+negligible at 50–75%, does not resolve at 90%, and becomes both large and
+unambiguous at 95% and 98%. That is what the derivation predicts: at moderate
+sparsity there is enough slack for the surviving weights to absorb a wrong
+removal during the fine-tuning tail, so the criteria converge. Curvature
+information only earns its keep once the budget is tight enough that a mistake
+cannot be compensated for.
+
+A second effect shows up in the spread rather than the mean, and it matters more
+for shipping than the average does. At 98%, magnitude's standard deviation
+across seeds is **±1.51 pp** against Fisher's **±0.20 pp** — magnitude is not
+merely worse there, it is *erratic*. Its five seeds land at 82.36, 84.24, 85.46,
+85.55, 86.15; Fisher's at 87.47, 87.60, 87.69, 87.72, 88.00 — a 3.79 pp spread
+against 0.53 pp. A criterion whose outcome swings that much with the seed is one
+you cannot put in a release pipeline, independent of where its mean sits.
+
 <!--COMPARISON_TABLE-->
-> **Part 4 results are being regenerated and will land in the next commit.** Run `python -m train.sweep --ablation` to produce them, then `python -m train.plots && python -m train.report`.
+| sparsity | Fisher (%) | magnitude (%) | difference (pp) | 95% CI (pp) | p (paired t) | p (sign) | seeds won |
+|---|---|---|---|---|---|---|---|
+| 50% | 89.53 | 89.49 | **+0.04** | [-0.10, +0.17] | 0.4934 | 0.3750 | 4/5 |
+| 75% | 89.51 | 89.37 | **+0.14** | [-0.11, +0.39] | 0.1919 | 1.0000 | 3/5 |
+| 90% | 89.28 | 89.03 | **+0.26** | [-0.10, +0.62] | 0.1192 | 0.3750 | 4/5 |
+| 95% | 88.80 | 88.16 | **+0.64** | [+0.28, +1.00] | 0.0077 | 0.0625 | 5/5 |
+| 98% | 87.70 | 84.75 | **+2.94** | [+0.95, +4.94] | 0.0148 | 0.0625 | 5/5 |
 <!--/COMPARISON_TABLE-->
 
 ### Ablation
 
-_(`results/ablation_90.png` — regenerated by `python -m train.plots`.)_
+![Criterion and schedule ablation at 90% sparsity](results/ablation_90.png)
 
 <!--ABLATION_TABLE-->
-> **Part 4 results are being regenerated and will land in the next commit.** Run `python -m train.sweep --ablation` to produce them, then `python -m train.plots && python -m train.report`.
+| variant | test accuracy (%) | vs best |
+|---|---|---|
+| `fisher` — cubic schedule + regrowth (default) | 89.28 ± 0.13 | +0.00 pp |
+| `fisher` — regrowth disabled | 89.27 ± 0.18 | -0.01 pp |
+| `taylor` — cubic schedule + regrowth (default) | 89.20 ± 0.16 | -0.08 pp |
+| `movement` — cubic schedule + regrowth (default) | 89.09 ± 0.09 | -0.19 pp |
+| `fisher` — linear ramp instead of cubic | 89.04 ± 0.10 | -0.24 pp |
+| `magnitude` — cubic schedule + regrowth (default) | 89.03 ± 0.17 | -0.26 pp |
+| `fisher` — one-shot pruning instead of gradual | 88.39 ± 0.28 | -0.90 pp |
 <!--/ABLATION_TABLE-->
 
 ### The falsifiable claim
 
 <!--CLAIM-->
-> **Part 4 results are being regenerated and will land in the next commit.** Run `python -m train.sweep --ablation` to produce them, then `python -m train.plots && python -m train.report`.
+> **At 98% sparsity, Fisher/OBD saliency pruning retains 87.70% test accuracy versus 84.75% for magnitude pruning — a difference of +2.94 percentage points, averaged over 5 seeds (95% CI [+0.95, +4.94] pp, paired t-test p = 0.0148), with Fisher ahead on 5 of 5 seeds.**
+
+The full paired picture, every sparsity level in the sweep:
+
+- at 50%: +0.04 pp, 95% CI [-0.10, +0.17], p = 0.4934, 4/5 seeds — **not** resolved
+- at 75%: +0.14 pp, 95% CI [-0.11, +0.39], p = 0.1919, 3/5 seeds — **not** resolved
+- at 90%: +0.26 pp, 95% CI [-0.10, +0.62], p = 0.1192, 4/5 seeds — **not** resolved
+- at 95%: +0.64 pp, 95% CI [+0.28, +1.00], p = 0.0077, 5/5 seeds — resolved
+- at 98%: +2.94 pp, 95% CI [+0.95, +4.94], p = 0.0148, 5/5 seeds — resolved
+
+**The effect is not uniform, and the places it fails to resolve are stated rather than dropped.** The advantage grows as the budget tightens, which is what the derivation predicts: at moderate sparsity there is enough slack that magnitude's mistakes are absorbed by the surviving weights during the fine-tuning tail, so the two criteria converge. Curvature information only pays once removing the wrong connection can no longer be compensated for.
+
+Falsifiable as stated: re-run `python -m train.sweep --ablation` and the paired difference at 98% should again be positive with a 95% interval excluding zero. If it straddles zero, the claim is wrong. Backing numbers are committed in `results/part4_sweep.csv` (one row per run) and `results/part4_sweep.json` (aggregates, intervals and tests).
 <!--/CLAIM-->
 
 ---
@@ -334,7 +428,7 @@ results/   committed plots, raw CSV/JSON, and run logs
 ## Tests
 
 ```
-python -m pytest tests/ -q      # 210 tests
+python -m pytest tests/ -q      # 220 tests
 ```
 
 | file | what it covers |
