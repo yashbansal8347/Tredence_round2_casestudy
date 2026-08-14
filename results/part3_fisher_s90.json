@@ -262,7 +262,7 @@
     "n_params": 235146,
     "n_active_params": 23869,
     "nnz_weights": 23475,
-    "train_seconds": 123.6303153000772,
+    "train_seconds": 128.9751192999538,
     "total_steps": 8440,
     "nnz": 23475,
     "sparse_flops": 47344,
