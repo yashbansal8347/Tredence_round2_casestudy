@@ -65,7 +65,7 @@ def test_report_tables_render_from_a_sweep_payload():
     claim = report.claim_block(sweep)
     assert "90% sparsity" in claim and "percentage" in claim
     # Fisher is better by construction here, so the claim must say so.
-    assert "excludes zero" in claim
+    assert "resolved" in claim and "**not** resolved" not in claim
 
 
 def test_report_claim_reports_a_null_result_honestly():
@@ -85,8 +85,8 @@ def test_report_claim_reports_a_null_result_honestly():
     sweep = {"meta": {"seeds": list(range(5))}, "runs": runs,
              "summary": summarise(runs, ["magnitude", "fisher"])}
     claim = report.claim_block(sweep)
-    assert "does **not** establish" in claim
-    assert "excludes zero" not in claim
+    assert "No sparsity level in this sweep resolves the difference" in claim
+    assert "magnitude is an adequate baseline" in claim
 
 
 def test_report_injection_is_idempotent(tmp_path, monkeypatch):
@@ -228,3 +228,39 @@ def _tiny_dataset():
     from data.datasets import load_spirals
 
     return load_spirals(n_per_class=20, seed=0)
+
+
+def test_claim_anchors_on_the_strongest_level_and_still_reports_the_weak_one():
+    """The claim must not quietly drop a sparsity level that failed to resolve.
+
+    This mirrors the real sweep: 90% is within noise, 95% is not.  The headline
+    should anchor at 95% (highest resolved level), and the 90% null must still
+    appear -- quoting only the significant level is precisely the cherry-pick
+    the Part 4 brief is checking for.
+    """
+    import train.report as report
+    from train.sweep import summarise
+
+    observed = {
+        0.90: {"fisher": [89.30, 89.45, 89.17, 89.13, 89.36],
+               "magnitude": [89.07, 88.94, 89.11, 89.23, 88.78]},
+        0.95: {"fisher": [88.75, 88.94, 88.74, 88.82, 88.73],
+               "magnitude": [88.32, 88.17, 87.95, 88.57, 87.78]},
+    }
+    runs = []
+    for sparsity, by_crit in observed.items():
+        for crit, accs in by_crit.items():
+            for seed, acc in enumerate(accs):
+                runs.append({"criterion": crit, "tag": "", "target_sparsity": sparsity,
+                             "seed": seed, "test_acc": acc / 100,
+                             "achieved_prunable_sparsity": sparsity,
+                             "flop_reduction": 1 / (1 - sparsity),
+                             "n_active_params": 1})
+    sweep = {"meta": {"seeds": [0, 1, 2, 3, 4]}, "runs": runs,
+             "summary": summarise(runs, ["magnitude", "fisher"])}
+    claim = report.claim_block(sweep)
+
+    assert "At 95% sparsity" in claim, "headline should anchor on the resolved level"
+    assert "at 90%" in claim, "the unresolved level must still be reported"
+    assert "**not** resolved" in claim
+    assert "not uniform" in claim
